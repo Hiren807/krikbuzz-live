@@ -1,8 +1,13 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
 import { authRouter, requireAdmin, requireUser } from "./auth.js";
+import { chatRoutes } from "./chat.js";
 import type { Db } from "./db.js";
 import { ballsSince, type MatchEngine } from "./engine.js";
+import { predictionRoutes } from "./predictions.js";
+
+// Finds the match in the address, or answers 404 and returns undefined.
+export type EngineFor = (req: Request, res: Response) => MatchEngine | undefined;
 
 const simulateBody = z.object({ balls: z.number().int().min(1).max(30).default(1) });
 
@@ -19,7 +24,7 @@ export function createApp(db: Db, secret: string, engines: Map<string, MatchEngi
     res.json({ matches: rows });
   });
 
-  const engineFor = (req: Request, res: Response) => {
+  const engineFor: EngineFor = (req: Request, res: Response) => {
     const engine = engines.get(String(req.params.id));
     if (!engine) res.status(404).json({ error: "Match not found" });
     return engine;
@@ -39,6 +44,9 @@ export function createApp(db: Db, secret: string, engines: Map<string, MatchEngi
     }
     res.json({ balls: await ballsSince(db, engine.matchId, Number(since)) });
   });
+
+  predictionRoutes(app, db, signedIn, engineFor);
+  chatRoutes(app, db, signedIn, engineFor);
 
   // Bowls extra balls at once, on top of the automatic ones.
   app.post("/api/matches/:id/simulate", signedIn, requireAdmin, async (req, res) => {

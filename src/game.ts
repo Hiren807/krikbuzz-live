@@ -163,3 +163,29 @@ export function scorecard(balls: Ball[]) {
   }
   return { loop: last?.loop ?? 1, lastSeq: last?.seq ?? 0, currentInnings: last?.innings ?? 1, currentOver: last?.over ?? 1, target, result, innings };
 }
+
+// Overs are numbered 1 to 10 across the whole match, so "has it started?" is a simple comparison.
+export const overPosition = (innings: number, over: number) => (innings - 1) * OVERS + over;
+
+// `closed`: predictions are locked up to and including this over position.
+// `overDone`: false while the over at `closed` is still being bowled.
+export function progress(balls: Ball[]) {
+  const last = balls.at(-1);
+  if (!last) return { loop: 1, closed: 0, overDone: true };
+  const card = scorecard(balls);
+  const innings = card.innings.at(-1)!;
+  const inningsDone = card.result !== null || innings.wickets === 10 || innings.legalBalls === OVERS * 6;
+  const legal = balls.filter((b) => b.innings === last.innings && b.over === last.over && isLegal(b)).length;
+  return {
+    loop: last.loop,
+    closed: inningsDone ? last.innings * OVERS : overPosition(last.innings, last.over),
+    overDone: inningsDone || legal === 6,
+  };
+}
+
+// The over that comes next: the one fans are asked to predict.
+export function nextOver(balls: Ball[]) {
+  const { loop, closed } = progress(balls);
+  if (closed >= OVERS * 2) return { loop: loop + 1, innings: 1, over: 1 };
+  return { loop, innings: Math.floor(closed / OVERS) + 1, over: (closed % OVERS) + 1 };
+}

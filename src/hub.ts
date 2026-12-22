@@ -10,16 +10,12 @@ export function attachHub(server: Server, engines: Map<string, MatchEngine>, hea
   const alive = new WeakSet<WebSocket>();
 
   for (const [id, engine] of engines) {
-    engine.onBall((ball) => {
-      // Built once and sent to everyone, so 50 fans cost one JSON.stringify, not 50.
-      const messages = [
-        JSON.stringify({ type: "ball", matchId: id, ...ball }),
-        JSON.stringify({ type: "score", matchId: id, ...engine.score() }),
-      ];
+    engine.onMessage((message) => {
+      const text = JSON.stringify(message); // built once and sent to everyone
       for (const ws of rooms.get(id)!) {
         // A fan this far behind would fill our memory. They reconnect and get a replay.
         if (ws.bufferedAmount > MAX_BACKLOG) ws.terminate();
-        else for (const message of messages) ws.send(message);
+        else ws.send(text);
       }
     });
   }

@@ -94,7 +94,7 @@ test("two servers running at once agree on every ball", async () => {
   const other = new MatchEngine(db, "demo");
   await other.load();
   const seen: number[] = [];
-  other.onBall((b) => seen.push(b.seq));
+  other.onMessage((m) => m.type === "ball" && seen.push(m.seq as number));
   await bowl(3);
   for (let i = 0; i < 3; i++) await Promise.all([engine.step(), other.step()]);
   await other.step();

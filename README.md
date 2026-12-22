@@ -20,8 +20,8 @@ With no `DATABASE_URL`, an embedded Postgres is used and saved in `.data/`.
 | M1 Auth and roles | API done, screens to do |
 | M2 Live feed | API done, screen to do |
 | M3 Realtime | API done, screen to do |
-| M4 Predictions | Table only |
-| M5 Fan chat | Table only |
+| M4 Predictions | API done, screen to do |
+| M5 Fan chat | API done with a word filter. AI moderation and screen to do |
 | M6 AI | To do |
 | M7 Product quality | To do |
 
@@ -41,3 +41,4 @@ To add once deployed.
 |---|---|---|---|
 | 22 Dec | Claude | Day 1 starter: auth, roles, tables, tests | |
 | 22 Dec | Claude | Day 2: match engine, scorecard, WebSocket hub, tests | |
+| 22 Dec | Claude | Predictions, leaderboard, chat, tests | |

@@ -1,8 +1,11 @@
 import type { Db } from "./db.js";
-import { scorecard, scriptFor, type Ball } from "./game.js";
+import { nextOver, scorecard, scriptFor, type Ball } from "./game.js";
+import { leaderboard, settle } from "./predictions.js";
 
 // About 80 minutes of balls. Older ones are deleted to stay inside the free 500 MB database.
 export const KEEP = 2000;
+
+export interface Message { type: "ball" | "score" | "leaderboard" | "chat"; [key: string]: unknown }
 
 const toBall = (r: any): Ball => ({
   seq: r.seq, loop: r.loop, innings: r.innings, over: r.over, ball: r.ball,
@@ -21,7 +24,7 @@ export async function ballsSince(db: Db, matchId: string, since: number): Promis
 // Bowls the match one ball at a time. The database is the truth; `recent` is a copy for fast replay.
 export class MatchEngine {
   private recent: Ball[] = [];
-  private listeners: ((ball: Ball) => void)[] = [];
+  private listeners: ((message: Message) => void)[] = [];
   private queue: Promise<unknown> = Promise.resolve();
   private timer?: NodeJS.Timeout;
   private running = false;
@@ -36,8 +39,13 @@ export class MatchEngine {
     return this.recent.at(-1)?.seq ?? 0;
   }
 
-  onBall(listener: (ball: Ball) => void) {
+  onMessage(listener: (message: Message) => void) {
     this.listeners.push(listener);
+  }
+
+  // Everything fans see live (balls, score, leaderboard, chat) goes out through here.
+  publish(message: Message) {
+    for (const listener of this.listeners) listener({ matchId: this.matchId, ...message });
   }
 
   since(seq: number) {
@@ -45,10 +53,12 @@ export class MatchEngine {
   }
 
   score() {
-    return scorecard(this.currentLoop());
+    const balls = this.currentLoop();
+    const { innings, over } = nextOver(balls);
+    return { ...scorecard(balls), nextOver: { innings, over } };
   }
 
-  private currentLoop() {
+  currentLoop() {
     const loop = this.recent.at(-1)?.loop;
     return this.recent.filter((b) => b.loop === loop);
   }
@@ -61,11 +71,16 @@ export class MatchEngine {
     return delivery ? { ...delivery, seq, loop } : { ...scriptFor(loop + 1)[0], seq, loop: loop + 1 };
   }
 
-  // Steps run one after another, so the timer and an admin's request can never clash.
-  step(): Promise<void> {
-    const run = this.queue.then(() => this.bowl());
+  // Jobs run one after another. While a prediction is being saved, no ball can be bowled,
+  // so an over cannot start between "is it still open?" and "save it".
+  exclusive<T>(job: () => Promise<T>): Promise<T> {
+    const run = this.queue.then(job);
     this.queue = run.catch(() => {});
     return run;
+  }
+
+  step(): Promise<void> {
+    return this.exclusive(() => this.bowl());
   }
 
   private async bowl() {
@@ -82,11 +97,20 @@ export class MatchEngine {
     const fresh = rows[0] ? [b] : await ballsSince(this.db, this.matchId, this.lastSeq);
     for (const ball of fresh) {
       this.recent.push(ball);
-      for (const listener of this.listeners) listener(ball);
+      this.publish({ type: "ball", ...ball });
+      this.publish({ type: "score", ...this.score() });
     }
     if (this.recent.length > KEEP) this.recent = this.recent.slice(-KEEP);
     if (b.seq % 100 === 0) {
       await this.db.query("DELETE FROM balls WHERE match_id = $1 AND seq <= $2", [this.matchId, this.lastSeq - KEEP]);
+    }
+    // If scoring fails, the match goes on. Those predictions are picked up after the next over.
+    await this.scorePredictions().catch((err) => console.error("Predictions not scored yet:", err.message));
+  }
+
+  private async scorePredictions() {
+    if (await settle(this.db, this.matchId, this.recent)) {
+      this.publish({ type: "leaderboard", leaderboard: await leaderboard(this.db, this.matchId) });
     }
   }
 
