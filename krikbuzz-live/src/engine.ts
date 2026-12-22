@@ -1,0 +1,109 @@
+import type { Db } from "./db.js";
+import { scorecard, scriptFor, type Ball } from "./game.js";
+
+// About 80 minutes of balls. Older ones are deleted to stay inside the free 500 MB database.
+export const KEEP = 2000;
+
+const toBall = (r: any): Ball => ({
+  seq: r.seq, loop: r.loop, innings: r.innings, over: r.over, ball: r.ball,
+  batter: r.batter, bowler: r.bowler, runsBat: r.runs_bat, extras: r.extras,
+  extraType: r.extra_type, wicket: r.wicket,
+});
+
+export async function ballsSince(db: Db, matchId: string, since: number): Promise<Ball[]> {
+  const { rows } = await db.query(
+    `SELECT * FROM (SELECT * FROM balls WHERE match_id = $1 AND seq > $2 ORDER BY seq DESC LIMIT $3) newest ORDER BY seq`,
+    [matchId, since, KEEP],
+  );
+  return rows.map(toBall);
+}
+
+// Bowls the match one ball at a time. The database is the truth; `recent` is a copy for fast replay.
+export class MatchEngine {
+  private recent: Ball[] = [];
+  private listeners: ((ball: Ball) => void)[] = [];
+  private queue: Promise<unknown> = Promise.resolve();
+  private timer?: NodeJS.Timeout;
+  private running = false;
+
+  constructor(private db: Db, readonly matchId: string) {}
+
+  async load() {
+    this.recent = await ballsSince(this.db, this.matchId, 0);
+  }
+
+  get lastSeq() {
+    return this.recent.at(-1)?.seq ?? 0;
+  }
+
+  onBall(listener: (ball: Ball) => void) {
+    this.listeners.push(listener);
+  }
+
+  since(seq: number) {
+    return this.recent.filter((b) => b.seq > seq);
+  }
+
+  score() {
+    return scorecard(this.currentLoop());
+  }
+
+  private currentLoop() {
+    const loop = this.recent.at(-1)?.loop;
+    return this.recent.filter((b) => b.loop === loop);
+  }
+
+  // The script is fixed, so the balls already stored tell us which one comes next, even after a restart.
+  private nextBall(): Ball {
+    const loop = this.recent.at(-1)?.loop ?? 1;
+    const delivery = scriptFor(loop)[this.currentLoop().length];
+    const seq = this.lastSeq + 1;
+    return delivery ? { ...delivery, seq, loop } : { ...scriptFor(loop + 1)[0], seq, loop: loop + 1 };
+  }
+
+  // Steps run one after another, so the timer and an admin's request can never clash.
+  step(): Promise<void> {
+    const run = this.queue.then(() => this.bowl());
+    this.queue = run.catch(() => {});
+    return run;
+  }
+
+  private async bowl() {
+    const b = this.nextBall();
+    // Save first, then tell the fans: nobody ever sees a ball that a reconnect could not find.
+    const { rows } = await this.db.query(
+      `INSERT INTO balls (match_id, seq, loop, innings, over, ball, batter, bowler, runs_bat, extras, extra_type, wicket)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+       ON CONFLICT (match_id, seq) DO NOTHING RETURNING seq`,
+      [this.matchId, b.seq, b.loop, b.innings, b.over, b.ball, b.batter, b.bowler, b.runsBat, b.extras, b.extraType, b.wicket],
+    );
+    // No row back means another copy of the server bowled this seq first (it happens briefly
+    // during a deploy). Take its balls from the database instead of inventing our own.
+    const fresh = rows[0] ? [b] : await ballsSince(this.db, this.matchId, this.lastSeq);
+    for (const ball of fresh) {
+      this.recent.push(ball);
+      for (const listener of this.listeners) listener(ball);
+    }
+    if (this.recent.length > KEEP) this.recent = this.recent.slice(-KEEP);
+    if (b.seq % 100 === 0) {
+      await this.db.query("DELETE FROM balls WHERE match_id = $1 AND seq <= $2", [this.matchId, this.lastSeq - KEEP]);
+    }
+  }
+
+  start(intervalMs: number) {
+    this.running = true;
+    const tick = async () => {
+      const began = Date.now();
+      await this.step().catch((err) => console.error("Ball not bowled, will retry:", err.message));
+      // Subtract the time the ball took, so a slow database does not slow the match down.
+      if (this.running) this.timer = setTimeout(tick, Math.max(0, intervalMs - (Date.now() - began)));
+    };
+    this.timer = setTimeout(tick, 0);
+  }
+
+  async stop() {
+    this.running = false;
+    clearTimeout(this.timer);
+    await this.queue;
+  }
+}
