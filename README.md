@@ -18,12 +18,18 @@ With no `DATABASE_URL`, an embedded Postgres is used and saved in `.data/`.
 | Feature | Status |
 |---|---|
 | M1 Auth and roles | API done, screens to do |
-| M2 Live feed | Tables only |
-| M3 Realtime | To do |
+| M2 Live feed | API done, screen to do |
+| M3 Realtime | API done, screen to do |
 | M4 Predictions | Table only |
 | M5 Fan chat | Table only |
 | M6 AI | To do |
 | M7 Product quality | To do |
+
+## Load test
+
+    npm run loadtest -- https://krikbuzz-live-nwus.onrender.com
+
+Connects 50 fans, checks that each gets every ball within 1 second, then checks reconnect replay.
 
 ## Test logins
 
@@ -34,3 +40,4 @@ To add once deployed.
 | Date | Tool | Used for | How I checked it |
 |---|---|---|---|
 | 22 Dec | Claude | Day 1 starter: auth, roles, tables, tests | |
+| 22 Dec | Claude | Day 2: match engine, scorecard, WebSocket hub, tests | |

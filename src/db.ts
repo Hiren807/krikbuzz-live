@@ -30,9 +30,10 @@ const SCHEMA = [
     id TEXT PRIMARY KEY,
     team_a TEXT NOT NULL,
     team_b TEXT NOT NULL,
-    status TEXT NOT NULL DEFAULT 'live',
-    loop INTEGER NOT NULL DEFAULT 1
+    status TEXT NOT NULL DEFAULT 'live'
   )`,
+  // Day 1 had this column. The balls themselves say which loop we are in, so it is not needed.
+  `ALTER TABLE matches DROP COLUMN IF EXISTS loop`,
   // (match_id, seq) as the key means one match can never have two balls with the same seq.
   `CREATE TABLE IF NOT EXISTS balls (
     match_id TEXT NOT NULL REFERENCES matches(id),

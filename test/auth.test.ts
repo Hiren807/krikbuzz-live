@@ -4,6 +4,7 @@ import { beforeAll, expect, test } from "vitest";
 import { createApp } from "../src/app.js";
 import { seedAdmin } from "../src/auth.js";
 import { migrate, type Db } from "../src/db.js";
+import { MatchEngine } from "../src/engine.js";
 
 let db: Db;
 let app: ReturnType<typeof createApp>;
@@ -16,7 +17,7 @@ beforeAll(async () => {
   await migrate(db);
   await migrate(db); // must be safe on every restart
   await seedAdmin(db, "admin@example.com", "adminpass123");
-  app = createApp(db, "test-secret-that-is-at-least-32-chars");
+  app = createApp(db, "test-secret-that-is-at-least-32-chars", new Map([["demo", new MatchEngine(db, "demo")]]));
 });
 
 test("health matches the contract exactly", async () => {
@@ -54,7 +55,7 @@ test("simulate: 401 without login, 403 for a fan, allowed for admin until demote
   const f = await request(app).post("/api/auth/login").send(fan);
   expect((await simulate(f.body.token)).status).toBe(403);
   const a = await request(app).post("/api/auth/login").send({ email: "admin@example.com", password: "adminpass123" });
-  expect((await simulate(a.body.token)).status).toBe(501);
+  expect((await simulate(a.body.token)).status).toBe(200);
   await db.query("UPDATE users SET role = 'fan' WHERE email = 'admin@example.com'");
   expect((await simulate(a.body.token)).status).toBe(403);
 });

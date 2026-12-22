@@ -1,8 +1,12 @@
 import express, { type NextFunction, type Request, type Response } from "express";
+import { z } from "zod";
 import { authRouter, requireAdmin, requireUser } from "./auth.js";
 import type { Db } from "./db.js";
+import { ballsSince, type MatchEngine } from "./engine.js";
 
-export function createApp(db: Db, secret: string) {
+const simulateBody = z.object({ balls: z.number().int().min(1).max(30).default(1) });
+
+export function createApp(db: Db, secret: string, engines: Map<string, MatchEngine>) {
   const app = express();
   const signedIn = requireUser(db, secret);
   app.use(express.json({ limit: "20kb" }));
@@ -15,9 +19,36 @@ export function createApp(db: Db, secret: string) {
     res.json({ matches: rows });
   });
 
-  // Day 2 replaces this body with the ball simulator. The admin check is already real.
-  app.post("/api/matches/:id/simulate", signedIn, requireAdmin, (_req, res) => {
-    res.status(501).json({ error: "Simulator not built yet" });
+  const engineFor = (req: Request, res: Response) => {
+    const engine = engines.get(String(req.params.id));
+    if (!engine) res.status(404).json({ error: "Match not found" });
+    return engine;
+  };
+
+  app.get("/api/matches/:id", (req, res) => {
+    const engine = engineFor(req, res);
+    if (engine) res.json({ id: engine.matchId, score: engine.score() });
+  });
+
+  app.get("/api/matches/:id/balls", async (req, res) => {
+    const engine = engineFor(req, res);
+    if (!engine) return;
+    const since = req.query.since ?? "0";
+    if (typeof since !== "string" || !/^\d{1,9}$/.test(since)) {
+      return void res.status(400).json({ error: "since must be a whole number" });
+    }
+    res.json({ balls: await ballsSince(db, engine.matchId, Number(since)) });
+  });
+
+  // Bowls extra balls at once, on top of the automatic ones.
+  app.post("/api/matches/:id/simulate", signedIn, requireAdmin, async (req, res) => {
+    const engine = engineFor(req, res);
+    if (!engine) return;
+    const body = simulateBody.safeParse(req.body ?? {});
+    if (!body.success) return void res.status(400).json({ error: "balls must be between 1 and 30" });
+    const before = engine.lastSeq;
+    for (let i = 0; i < body.data.balls; i++) await engine.step();
+    res.json({ balls: engine.since(before) });
   });
 
   app.use((_req, res) => void res.status(404).json({ error: "Not found" }));
