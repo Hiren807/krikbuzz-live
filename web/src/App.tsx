@@ -80,7 +80,7 @@ export function App() {
 
       <main id="main">
         <p className={`status ${match.status}`} role="status">
-          {match.status === "live" ? "Live" : match.status === "connecting" ? "Connecting to the match" : match.score ? "Connection lost. This is the last score we have. Reconnecting" : "We can't reach the match. Trying again"}
+          {match.status === "live" ? "Live" : match.status === "slow" ? "Updating every few seconds" : match.status === "connecting" ? "Connecting to the match" : match.score ? "Connection lost. This is the last score we have. Reconnecting" : "We can't reach the match. Trying again"}
         </p>
         {notice && <p className="status offline" role="alert">{notice}</p>}
         <Board score={match.score} balls={match.balls} />

@@ -31,7 +31,7 @@ export function gemini(apiKey: string, model = "gemini-3.5-flash-lite", send: ty
       }),
     });
     if (res.status === 429) pausedUntil = Date.now() + PAUSE_MS;
-    if (!res.ok) throw new Error(`AI answered ${res.status}: ${(await res.text()).slice(0, 200)}`);
+    if (!res.ok) throw new Error(`AI answered ${res.status}: ${(await res.text()).replace(/\s+/g, " ").slice(0, 200)}`);
 
     const reply = (await res.json()) as any;
     const parts: any[] = reply.candidates?.[0]?.content?.parts ?? [];

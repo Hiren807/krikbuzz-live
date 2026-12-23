@@ -115,19 +115,23 @@ export class Commentator {
     }
   }
 
-  // Runs in the background. Rejected lines are asked for again, up to three times.
-  async writeAll(ai: Ai, firstScript: number, gapMs = 15_000, retryMs = 300_000) {
+  // Runs in the background. Rejected lines are asked for again, up to three rounds. If the AI is
+  // busy, the same match is tried again a few times before moving on.
+  async writeAll(ai: Ai, firstScript: number, gapMs = 15_000, retryMs = 90_000) {
     const pause = (ms: number) => new Promise((r) => setTimeout(r, ms).unref());
     for (let round = 1; round <= 3; round++) {
       for (let i = 0; i < scripts.length; i++) {
         const script = (firstScript + i) % scripts.length;
         if (!this.missing(script).length) continue;
-        try {
-          await this.write(ai, script);
-          await pause(gapMs);
-        } catch (err: any) {
-          console.error("Commentary not written yet:", err.message);
-          await pause(retryMs);
+        for (let attempt = 1; attempt <= 5; attempt++) {
+          try {
+            await this.write(ai, script);
+            await pause(gapMs);
+            break;
+          } catch (err: any) {
+            console.error("Commentary not written yet:", err.message);
+            await pause(retryMs);
+          }
         }
       }
     }

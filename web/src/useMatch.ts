@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { api, saved, type Ball, type ChatMessage, type Leader, type Score } from "./api";
 
-export type Status = "connecting" | "live" | "offline";
+export type Status = "connecting" | "live" | "slow" | "offline";
 const HISTORY = 90; // enough balls to cover the whole current match
 const SILENCE_MS = 10_000; // a ball comes every 2.5 seconds, so this much silence means a dead connection
 
 // Keeps the page in step with the server. It remembers the last ball it saw (`seq`) and asks for
 // everything after it whenever it reconnects, so no ball is missed.
+//
+// Some networks block WebSockets. So every attempt first catches up over plain HTTP: if the
+// WebSocket then fails, the page still updates every few seconds ("slow") instead of freezing.
 export function useMatch() {
   const [status, setStatus] = useState<Status>("connecting");
   const [score, setScore] = useState<Score | null>(() => saved.get<Score>("score"));
@@ -25,12 +28,28 @@ export function useMatch() {
     const addChat = (messages: ChatMessage[]) =>
       setChat((old) => [...new Map([...old, ...messages].map((m) => [m.id, m])).values()].sort((a, b) => a.id - b.id).slice(-100));
 
-    const again = () => {
+    const showScore = (latest: Score) => {
+      setScore(latest);
+      saved.set("score", latest);
+    };
+    const addBalls = (more: Ball[]) => {
+      const fresh = more.filter((b) => b.seq > lastSeq.current!);
+      if (!fresh.length) return;
+      lastSeq.current = fresh.at(-1)!.seq;
+      setBalls((old) => [...old, ...fresh].slice(-HISTORY));
+    };
+    const catchUpTalk = () => {
+      // Chat and the leaderboard have no seq, so fetch them whole.
+      api<{ messages: ChatMessage[] }>("/matches/demo/chat").then((r) => addChat(r.messages)).catch(() => {});
+      api<{ leaderboard: Leader[] }>("/matches/demo/leaderboard").then((r) => setLeaders(r.leaderboard)).catch(() => {});
+    };
+
+    const again = (next: Status) => {
       if (closed) return;
-      setStatus("offline");
+      setStatus(next);
       window.clearTimeout(retry);
       // Wait longer after each failure, plus a random bit so fans do not all return at once.
-      retry = window.setTimeout(connect, Math.min(8000, 500 * 2 ** failures++) + Math.random() * 500);
+      retry = window.setTimeout(connect, Math.min(4000, 500 * 2 ** failures++) + Math.random() * 500);
     };
 
     const heard = () => {
@@ -40,12 +59,14 @@ export function useMatch() {
 
     async function connect() {
       try {
-        if (lastSeq.current === null) {
-          const match = await api<{ score: Score }>("/matches/demo");
-          lastSeq.current = Math.max(0, match.score.lastSeq - HISTORY);
-        }
+        const match = await api<{ score: Score }>("/matches/demo");
+        lastSeq.current ??= Math.max(0, match.score.lastSeq - HISTORY);
+        const missed = await api<{ balls: Ball[] }>(`/matches/demo/balls?since=${lastSeq.current}`);
+        if (closed) return;
+        addBalls(missed.balls);
+        showScore(match.score);
       } catch {
-        return again();
+        return again("offline");
       }
       if (closed) return;
       const socket = new WebSocket(`${location.origin.replace(/^http/, "ws")}/ws?matchId=demo&since=${lastSeq.current}`);
@@ -54,33 +75,27 @@ export function useMatch() {
       socket.onopen = () => {
         failures = 0;
         setStatus("live");
-        // Chat and the leaderboard have no seq, so fetch them again after a break.
-        api<{ messages: ChatMessage[] }>("/matches/demo/chat").then((r) => addChat(r.messages)).catch(() => {});
-        api<{ leaderboard: Leader[] }>("/matches/demo/leaderboard").then((r) => setLeaders(r.leaderboard)).catch(() => {});
+        catchUpTalk();
       };
       socket.onmessage = (event) => {
         heard();
         const message = JSON.parse(event.data);
-        if (message.type === "ball" && message.seq > lastSeq.current!) {
-          lastSeq.current = message.seq;
-          setBalls((old) => [...old, message as Ball].slice(-HISTORY));
-        } else if (message.type === "score") {
-          setScore(message);
-          saved.set("score", message);
-        } else if (message.type === "leaderboard") setLeaders(message.leaderboard);
+        if (message.type === "ball") addBalls([message]);
+        else if (message.type === "score") showScore(message);
+        else if (message.type === "leaderboard") setLeaders(message.leaderboard);
         else if (message.type === "chat") addChat([message.message]);
       };
       socket.onclose = () => {
-        if (ws === socket) again();
+        if (ws !== socket || closed) return;
+        catchUpTalk();
+        again("slow"); // HTTP worked a moment ago. If it stops working too, the next attempt says so.
       };
     }
 
     const backOnline = () => {
       failures = 0;
-      if (ws?.readyState !== WebSocket.OPEN) {
-        window.clearTimeout(retry);
-        connect();
-      }
+      window.clearTimeout(retry);
+      if (ws?.readyState !== WebSocket.OPEN) connect();
     };
     window.addEventListener("online", backOnline);
     connect();
