@@ -56,8 +56,7 @@ export class MatchEngine {
 
   score() {
     const balls = this.currentLoop();
-    const { innings, over } = nextOver(balls);
-    return { ...scorecard(balls), nextOver: { innings, over } };
+    return { ...scorecard(balls), nextOver: nextOver(balls) };
   }
 
   currentLoop() {

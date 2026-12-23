@@ -11,8 +11,8 @@ export function describe(d: Delivery): string {
   if (d.extraType === "noball") return `no-ball, 1 extra run plus ${d.runsBat} off the bat`;
   if (d.extraType === "bye") return "1 bye";
   if (d.extraType === "legbye") return "1 leg bye";
-  if (d.runsBat === 4) return "FOUR runs";
-  if (d.runsBat === 6) return "SIX runs";
+  if (d.runsBat === 4) return "FOUR";
+  if (d.runsBat === 6) return "SIX";
   if (d.runsBat === 0) return "no run";
   return `${d.runsBat} run${d.runsBat > 1 ? "s" : ""}`;
 }

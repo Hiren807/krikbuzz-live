@@ -1,0 +1,120 @@
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { api, type ChatMessage, type Session } from "./api";
+
+interface ChatProps { messages: ChatMessage[]; session: Session | null; onLogin: () => void; onError: (e: unknown) => string }
+
+export function Chat({ messages, session, onLogin, onError }: ChatProps) {
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const list = useRef<HTMLOListElement>(null);
+  const atEnd = useRef(true);
+
+  // Follow new messages, unless the fan has scrolled up to read older ones.
+  useEffect(() => {
+    if (atEnd.current && list.current) list.current.scrollTop = list.current.scrollHeight;
+  }, [messages]);
+
+  async function send(e: FormEvent) {
+    e.preventDefault();
+    if (!session) return onLogin();
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      await api("/matches/demo/chat", { token: session.token, body: { text } });
+      setText("");
+    } catch (err) {
+      setError(onError(err));
+    }
+    setBusy(false);
+  }
+
+  return (
+    <div className="talk">
+      {messages.length ? (
+        <ol className="messages" ref={list} role="log" aria-label="Chat messages" tabIndex={0}
+          onScroll={(e) => { const el = e.currentTarget; atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 40; }}>
+          {messages.map((m) => <li key={m.id}><b>{m.name}</b> {m.text}</li>)}
+        </ol>
+      ) : <p className="empty">No messages yet. Say something about the last ball.</p>}
+      <form onSubmit={send}>
+        <label htmlFor="chat-text">Message</label>
+        <div className="field">
+          <input id="chat-text" value={text} maxLength={280} autoComplete="off" onChange={(e) => setText(e.target.value)} aria-describedby="chat-error" />
+          <button type="submit" disabled={busy}>{session ? "Send" : "Log in to chat"}</button>
+        </div>
+        <p id="chat-error" className="feedback error" role="alert">{error}</p>
+      </form>
+    </div>
+  );
+}
+
+const IDEAS = ["Who is the top scorer?", "What is the target?", "Who has the most wickets?", "What happened in over 2?"];
+const Speech: any = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
+
+export function Ask({ onError }: { onError: (e: unknown) => string }) {
+  const [question, setQuestion] = useState("");
+  const [log, setLog] = useState<{ question: string; answer: string }[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [error, setError] = useState("");
+  const recogniser = useRef<any>(null);
+  useEffect(() => () => recogniser.current?.abort(), []);
+
+  async function ask(text: string, aloud = false) {
+    if (!text.trim() || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const { answer } = await api<{ answer: string }>("/matches/demo/ask", { body: { question: text } });
+      setLog((old) => [{ question: text, answer }, ...old].slice(0, 10));
+      setQuestion("");
+      if (aloud && "speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(answer));
+    } catch (e) {
+      setError(onError(e));
+    }
+    setBusy(false);
+  }
+
+  function listen() {
+    if (listening) return recogniser.current?.stop();
+    const r = new Speech();
+    recogniser.current = r;
+    r.lang = "en-IN";
+    r.onresult = (e: any) => {
+      const heard = e.results[0][0].transcript;
+      setQuestion(heard);
+      ask(heard, true);
+    };
+    r.onerror = (e: any) => {
+      if (e.error === "aborted") return;
+      setError(e.error === "not-allowed" ? "Allow the microphone in your browser to ask by voice." : "I didn't catch that. Try again or type your question.");
+    };
+    r.onend = () => setListening(false);
+    setError("");
+    setListening(true);
+    r.start();
+  }
+
+  return (
+    <div className="talk">
+      <form onSubmit={(e) => { e.preventDefault(); ask(question); }}>
+        <label htmlFor="question">Ask about this match</label>
+        <div className="field">
+          <input id="question" value={question} maxLength={300} autoComplete="off" onChange={(e) => setQuestion(e.target.value)} />
+          <button type="submit" disabled={busy}>{busy ? "Checking" : "Ask"}</button>
+          {Speech && <button type="button" className="secondary" aria-pressed={listening} onClick={listen}>{listening ? "Stop" : "Speak"}</button>}
+        </div>
+        <p className="feedback error" role="alert">{error}</p>
+      </form>
+      <div className="ideas">
+        {IDEAS.map((idea) => <button key={idea} type="button" className="secondary" disabled={busy} onClick={() => ask(idea)}>{idea}</button>)}
+      </div>
+      <dl className="answers" aria-live="polite">
+        {log.map((entry, i) => <div key={log.length - i}><dt>{entry.question}</dt><dd>{entry.answer}</dd></div>)}
+      </dl>
+      <p className="note">Every number comes from the scorecard, not from the AI.</p>
+    </div>
+  );
+}

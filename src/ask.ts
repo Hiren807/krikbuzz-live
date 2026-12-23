@@ -180,7 +180,7 @@ export function understand(ai: Ai | null) {
     if (remembered) return remembered;
     if (!ai) return guess(question);
     try {
-      const query = queryShape.parse(await ai({ instructions: INSTRUCTIONS, input: question, schema: SCHEMA, timeoutMs: 6000 }));
+      const query = queryShape.parse(await ai({ instructions: INSTRUCTIONS, input: question, schema: SCHEMA, timeoutMs: 10000 }));
       if (known.size >= 1000) known.clear();
       known.set(key, query);
       return query;

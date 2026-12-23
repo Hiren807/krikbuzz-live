@@ -50,12 +50,12 @@ test("points: 10 for the right bucket, 3 for the one beside it, 0 for the far on
 
 test("an over locks on its first ball, and the next one stays open", async () => {
   const fan = await join("fan");
-  expect(engine.score().nextOver).toEqual({ innings: 1, over: 1 });
+  expect(engine.score().nextOver).toMatchObject({ innings: 1, over: 1 });
   expect((await predict(fan, 1, 1)).status).toBe(201);
   await engine.step();
   const late = await join("late");
   expect((await predict(late, 1, 1)).status).toBe(409);
-  expect(engine.score().nextOver).toEqual({ innings: 1, over: 2 });
+  expect(engine.score().nextOver).toMatchObject({ innings: 1, over: 2 });
   expect((await predict(late, 1, 2)).status).toBe(201);
 });
 

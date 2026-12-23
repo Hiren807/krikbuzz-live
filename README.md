@@ -11,19 +11,25 @@ Needs Node 20.12 or newer.
     npm run dev
     npm test
 
+For the screens, run `npm run dev:web` in a second terminal and open http://localhost:5173.
+
 With no `DATABASE_URL`, an embedded Postgres is used and saved in `.data/`.
 
 ## Feature status
 
 | Feature | Status |
 |---|---|
-| M1 Auth and roles | API done, screens to do |
-| M2 Live feed | API done, screen to do |
-| M3 Realtime | API done, screen to do |
-| M4 Predictions | API done, screen to do |
-| M5 Fan chat | API and AI moderation done, screen to do |
-| M6 AI | Commentary and "Ask the match" done, screen to do |
-| M7 Product quality | To do |
+| M1 Auth and roles | Done |
+| M2 Live feed | Done |
+| M3 Realtime | Done |
+| M4 Predictions | Done |
+| M5 Fan chat | Done |
+| M6 AI | Done |
+| M7 Product quality | Done |
+| G1 Two instances with Redis | Not done |
+| G2 AI innings summary | Not done |
+| Bonus: voice "Ask the match" | Done (Chrome and Edge) |
+| Bonus: offline scorecard | Done |
 
 ## Load test
 
@@ -49,3 +55,4 @@ To add once deployed.
 | 22 Dec | Claude | Day 2: match engine, scorecard, WebSocket hub, tests | |
 | 22 Dec | Claude | Predictions, leaderboard, chat, tests | |
 | 23 Dec | Claude | AI commentary, Ask the match, chat moderation, tests | |
+| 23 Dec | Claude | Web screens, voice questions, offline scorecard | |
