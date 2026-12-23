@@ -4,6 +4,7 @@ import { beforeEach, expect, test } from "vitest";
 import { createApp } from "../src/app.js";
 import { isAbusive, rateLimiter } from "../src/chat.js";
 import { migrate, type Db } from "../src/db.js";
+import { Commentator } from "../src/commentary.js";
 import { MatchEngine, type Message } from "../src/engine.js";
 import { OVERS, runsOf, scriptFor, SCRIPTS } from "../src/game.js";
 import { pointsFor } from "../src/predictions.js";
@@ -16,7 +17,7 @@ let messages: Message[];
 beforeEach(async () => {
   db = new PGlite() as unknown as Db;
   await migrate(db);
-  engine = new MatchEngine(db, "demo");
+  engine = new MatchEngine(db, "demo", new Commentator(db));
   await engine.load();
   messages = [];
   engine.onMessage((m) => messages.push(m));
@@ -93,7 +94,7 @@ test("predictions left unscored by a crash are scored later", async () => {
   await predict(fan, 1, 1);
   await bowlThrough(1, 1);
   await db.query("UPDATE predictions SET points = NULL");
-  engine = new MatchEngine(db, "demo");
+  engine = new MatchEngine(db, "demo", new Commentator(db));
   await engine.load();
   await bowlThrough(1, 2);
   expect((await board())[0].points).toBe(pointsFor("0-5", overRuns(1, 1)));
@@ -149,7 +150,7 @@ test("chat is saved, sent live, and limited to 5 messages per 10 seconds", async
 
 test("the rate limit opens again as old messages leave the window", () => {
   let time = 0;
-  const wait = rateLimiter(() => time);
+  const wait = rateLimiter(5, 10_000, () => time);
   for (let i = 0; i < 5; i++) expect(wait(1)).toBe(0);
   time = 4000;
   expect(wait(1)).toBe(6000);

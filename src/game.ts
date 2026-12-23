@@ -17,6 +17,8 @@ export interface Delivery {
 export interface Ball extends Delivery {
   seq: number;
   loop: number;
+  commentary?: string;
+  byAi?: boolean; // false when the plain line was used because no AI line was ready
 }
 
 export const OVERS = 5;
@@ -96,8 +98,9 @@ function playMatch(seed: number): Delivery[] {
   return match;
 }
 
-const scripts = Array.from({ length: SCRIPTS }, (_, i) => playMatch(i + 1));
-export const scriptFor = (loop: number) => scripts[(loop - 1) % SCRIPTS];
+export const scripts = Array.from({ length: SCRIPTS }, (_, i) => playMatch(i + 1));
+export const scriptIndex = (loop: number) => (loop - 1) % SCRIPTS;
+export const scriptFor = (loop: number) => scripts[scriptIndex(loop)];
 
 function inningsCard(balls: Delivery[], innings: number) {
   const batters = new Map<string, { name: string; runs: number; balls: number; fours: number; sixes: number; out: boolean }>();
@@ -156,10 +159,11 @@ export function scorecard(balls: Ball[]) {
 
   let result: string | null = null;
   if (second && second.runs >= target!) {
-    result = `${second.battingTeam} won by ${10 - second.wickets} wickets`;
+    const left = 10 - second.wickets;
+    result = `${second.battingTeam} won by ${left} wicket${left === 1 ? "" : "s"}`;
   } else if (second && (second.wickets === 10 || second.legalBalls === OVERS * 6)) {
     const margin = first.runs - second.runs;
-    result = margin === 0 ? "Match tied" : `${first.battingTeam} won by ${margin} runs`;
+    result = margin === 0 ? "Match tied" : `${first.battingTeam} won by ${margin} run${margin === 1 ? "" : "s"}`;
   }
   return { loop: last?.loop ?? 1, lastSeq: last?.seq ?? 0, currentInnings: last?.innings ?? 1, currentOver: last?.over ?? 1, target, result, innings };
 }

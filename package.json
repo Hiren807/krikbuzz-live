@@ -12,6 +12,7 @@
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "check:ai": "tsx scripts/checkai.ts",
     "loadtest": "tsx scripts/loadtest.ts"
   },
   "dependencies": {

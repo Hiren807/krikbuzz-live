@@ -1,3 +1,4 @@
+import type { Commentator } from "./commentary.js";
 import type { Db } from "./db.js";
 import { nextOver, scorecard, scriptFor, type Ball } from "./game.js";
 import { leaderboard, settle } from "./predictions.js";
@@ -11,6 +12,7 @@ const toBall = (r: any): Ball => ({
   seq: r.seq, loop: r.loop, innings: r.innings, over: r.over, ball: r.ball,
   batter: r.batter, bowler: r.bowler, runsBat: r.runs_bat, extras: r.extras,
   extraType: r.extra_type, wicket: r.wicket,
+  commentary: r.commentary ?? undefined, byAi: r.by_ai,
 });
 
 export async function ballsSince(db: Db, matchId: string, since: number): Promise<Ball[]> {
@@ -29,7 +31,7 @@ export class MatchEngine {
   private timer?: NodeJS.Timeout;
   private running = false;
 
-  constructor(private db: Db, readonly matchId: string) {}
+  constructor(private db: Db, readonly matchId: string, private commentator: Commentator) {}
 
   async load() {
     this.recent = await ballsSince(this.db, this.matchId, 0);
@@ -65,10 +67,11 @@ export class MatchEngine {
 
   // The script is fixed, so the balls already stored tell us which one comes next, even after a restart.
   private nextBall(): Ball {
-    const loop = this.recent.at(-1)?.loop ?? 1;
-    const delivery = scriptFor(loop)[this.currentLoop().length];
-    const seq = this.lastSeq + 1;
-    return delivery ? { ...delivery, seq, loop } : { ...scriptFor(loop + 1)[0], seq, loop: loop + 1 };
+    let loop = this.recent.at(-1)?.loop ?? 1;
+    let position = this.currentLoop().length;
+    if (position >= scriptFor(loop).length) [loop, position] = [loop + 1, 0];
+    const delivery = scriptFor(loop)[position];
+    return { ...delivery, seq: this.lastSeq + 1, loop, ...this.commentator.lineFor(loop, position, delivery) };
   }
 
   // Jobs run one after another. While a prediction is being saved, no ball can be bowled,
@@ -87,10 +90,10 @@ export class MatchEngine {
     const b = this.nextBall();
     // Save first, then tell the fans: nobody ever sees a ball that a reconnect could not find.
     const { rows } = await this.db.query(
-      `INSERT INTO balls (match_id, seq, loop, innings, over, ball, batter, bowler, runs_bat, extras, extra_type, wicket)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+      `INSERT INTO balls (match_id, seq, loop, innings, over, ball, batter, bowler, runs_bat, extras, extra_type, wicket, commentary, by_ai)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
        ON CONFLICT (match_id, seq) DO NOTHING RETURNING seq`,
-      [this.matchId, b.seq, b.loop, b.innings, b.over, b.ball, b.batter, b.bowler, b.runsBat, b.extras, b.extraType, b.wicket],
+      [this.matchId, b.seq, b.loop, b.innings, b.over, b.ball, b.batter, b.bowler, b.runsBat, b.extras, b.extraType, b.wicket, b.commentary, b.byAi],
     );
     // No row back means another copy of the server bowled this seq first (it happens briefly
     // during a deploy). Take its balls from the database instead of inventing our own.

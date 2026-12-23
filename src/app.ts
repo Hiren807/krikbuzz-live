@@ -1,5 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
+import type { Ai } from "./ai.js";
+import { askRoutes } from "./ask.js";
 import { authRouter, requireAdmin, requireUser } from "./auth.js";
 import { chatRoutes } from "./chat.js";
 import type { Db } from "./db.js";
@@ -11,9 +13,10 @@ export type EngineFor = (req: Request, res: Response) => MatchEngine | undefined
 
 const simulateBody = z.object({ balls: z.number().int().min(1).max(30).default(1) });
 
-export function createApp(db: Db, secret: string, engines: Map<string, MatchEngine>) {
+export function createApp(db: Db, secret: string, engines: Map<string, MatchEngine>, ai: Ai | null = null) {
   const app = express();
   const signedIn = requireUser(db, secret);
+  app.set("trust proxy", 1); // Render sits in front of us, so this gives the fan's real address
   app.use(express.json({ limit: "20kb" }));
 
   app.get("/api/health", (_req, res) => void res.json({ status: "ok" }));
@@ -46,7 +49,8 @@ export function createApp(db: Db, secret: string, engines: Map<string, MatchEngi
   });
 
   predictionRoutes(app, db, signedIn, engineFor);
-  chatRoutes(app, db, signedIn, engineFor);
+  chatRoutes(app, db, signedIn, engineFor, ai);
+  askRoutes(app, engineFor, ai);
 
   // Bowls extra balls at once, on top of the automatic ones.
   app.post("/api/matches/:id/simulate", signedIn, requireAdmin, async (req, res) => {

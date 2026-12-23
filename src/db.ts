@@ -52,6 +52,14 @@ const SCHEMA = [
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     PRIMARY KEY (match_id, seq)
   )`,
+  `ALTER TABLE balls ADD COLUMN IF NOT EXISTS by_ai BOOLEAN NOT NULL DEFAULT false`,
+  // AI lines written ahead of time: one per ball of each of the demo's matches.
+  `CREATE TABLE IF NOT EXISTS commentary (
+    script INTEGER NOT NULL,
+    position INTEGER NOT NULL,
+    line TEXT NOT NULL,
+    PRIMARY KEY (script, position)
+  )`,
   // The key enforces "one prediction per fan per over", even if two requests race.
   `CREATE TABLE IF NOT EXISTS predictions (
     match_id TEXT NOT NULL REFERENCES matches(id),

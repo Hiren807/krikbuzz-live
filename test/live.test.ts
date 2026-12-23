@@ -6,6 +6,7 @@ import { afterEach, beforeEach, expect, test } from "vitest";
 import WebSocket from "ws";
 import { createApp } from "../src/app.js";
 import { migrate, type Db } from "../src/db.js";
+import { Commentator } from "../src/commentary.js";
 import { ballsSince, KEEP, MatchEngine } from "../src/engine.js";
 import { isLegal, OVERS, runsOf, scorecard, scriptFor, SCRIPTS, type Ball } from "../src/game.js";
 import { attachHub } from "../src/hub.js";
@@ -18,7 +19,7 @@ let hub: ReturnType<typeof attachHub>;
 beforeEach(async () => {
   db = new PGlite() as unknown as Db;
   await migrate(db);
-  engine = new MatchEngine(db, "demo");
+  engine = new MatchEngine(db, "demo", new Commentator(db));
   await engine.load();
   const engines = new Map([["demo", engine]]);
   server = createServer(createApp(db, "test-secret-that-is-at-least-32-chars", engines));
@@ -81,17 +82,17 @@ test("every scripted match is legal cricket and has a result", () => {
 test("seq keeps rising when the match loops, and a restart carries on from the same ball", async () => {
   const length = scriptFor(1).length;
   await bowl(length - 2);
-  engine = new MatchEngine(db, "demo"); // restart
+  engine = new MatchEngine(db, "demo", new Commentator(db)); // restart
   await engine.load();
   await bowl(5);
   const balls = await ballsSince(db, "demo", 0);
   expect(balls.map((b) => b.seq)).toEqual(range(1, length + 3));
   expect(balls.filter((b) => b.loop === 1)).toHaveLength(length);
-  expect(balls.slice(-3)).toEqual(scriptFor(2).slice(0, 3).map((d, i) => ({ ...d, seq: length + 1 + i, loop: 2 })));
+  expect(balls.slice(-3)).toMatchObject(scriptFor(2).slice(0, 3).map((d, i) => ({ ...d, seq: length + 1 + i, loop: 2 })));
 });
 
 test("two servers running at once agree on every ball", async () => {
-  const other = new MatchEngine(db, "demo");
+  const other = new MatchEngine(db, "demo", new Commentator(db));
   await other.load();
   const seen: number[] = [];
   other.onMessage((m) => m.type === "ball" && seen.push(m.seq as number));

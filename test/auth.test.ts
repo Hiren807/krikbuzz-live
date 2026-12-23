@@ -4,6 +4,7 @@ import { beforeAll, expect, test } from "vitest";
 import { createApp } from "../src/app.js";
 import { seedAdmin } from "../src/auth.js";
 import { migrate, type Db } from "../src/db.js";
+import { Commentator } from "../src/commentary.js";
 import { MatchEngine } from "../src/engine.js";
 
 let db: Db;
@@ -17,7 +18,7 @@ beforeAll(async () => {
   await migrate(db);
   await migrate(db); // must be safe on every restart
   await seedAdmin(db, "admin@example.com", "adminpass123");
-  app = createApp(db, "test-secret-that-is-at-least-32-chars", new Map([["demo", new MatchEngine(db, "demo")]]));
+  app = createApp(db, "test-secret-that-is-at-least-32-chars", new Map([["demo", new MatchEngine(db, "demo", new Commentator(db))]]));
 });
 
 test("health matches the contract exactly", async () => {
