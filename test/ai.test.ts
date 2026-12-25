@@ -159,6 +159,10 @@ test("ask and moderation work over HTTP, and chat survives the AI failing", asyn
   expect((await chat("great over")).status).toBe(201);
   fail = true;
   expect((await chat("still here")).status).toBe(201);
+  await vi.waitFor(async () => {
+    const { messages } = (await request(app).get("/api/matches/demo/chat")).body;
+    expect(messages.filter((m: any) => m.bot)).toHaveLength(2); // the bot still replies without the AI
+  });
   expect((await chat("you idiot")).status).toBe(422);
 });
 

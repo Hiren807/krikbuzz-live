@@ -78,6 +78,8 @@ const SCHEMA = [
     text TEXT NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT now()
   )`,
+  // A bot message keeps the id of the fan it replies to.
+  `ALTER TABLE chat_messages ADD COLUMN IF NOT EXISTS bot BOOLEAN NOT NULL DEFAULT false`,
   `INSERT INTO matches (id, team_a, team_b) VALUES ('demo', 'Mumbai Mavericks', 'Delhi Dynamos')
    ON CONFLICT (id) DO NOTHING`,
 ];

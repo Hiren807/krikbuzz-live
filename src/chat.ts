@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { Ai } from "./ai.js";
 import type { EngineFor } from "./app.js";
 import type { Db } from "./db.js";
+import type { MatchEngine } from "./engine.js";
 
 const chatBody = z.object({ text: z.string().trim().min(1).max(280) });
 
@@ -54,17 +55,31 @@ export function moderator(ai: Ai | null) {
   };
 }
 
-export function chatRoutes(app: Express, db: Db, signedIn: RequestHandler, engineFor: EngineFor, ai: Ai | null) {
+const BOT_NAME = "Match Bot";
+type Bot = (name: string, text: string, engine: MatchEngine) => Promise<string>;
+
+export function chatRoutes(app: Express, db: Db, signedIn: RequestHandler, engineFor: EngineFor, ai: Ai | null, bot: Bot) {
   const waitFor = rateLimiter(5, 10_000);
   const blocked = moderator(ai);
+
+  // Saves a message, then sends it to everyone. A bot message is stored with the fan it replies to.
+  async function post(engine: MatchEngine, user: { id: number; name: string }, text: string, byBot = false) {
+    const { rows } = await db.query(
+      "INSERT INTO chat_messages (match_id, user_id, text, bot) VALUES ($1, $2, $3, $4) RETURNING id, text, bot, created_at AS at",
+      [engine.matchId, user.id, text, byBot],
+    );
+    const message = { ...rows[0], name: byBot ? BOT_NAME : user.name };
+    engine.publish({ type: "chat", message });
+    return message;
+  }
 
   app.get("/api/matches/:id/chat", async (req, res) => {
     const engine = engineFor(req, res);
     if (!engine) return;
     const { rows } = await db.query(
-      `SELECT c.id, u.name, c.text, c.created_at AS at FROM chat_messages c JOIN users u ON u.id = c.user_id
+      `SELECT c.id, CASE WHEN c.bot THEN $2 ELSE u.name END AS name, c.text, c.bot, c.created_at AS at FROM chat_messages c JOIN users u ON u.id = c.user_id
        WHERE c.match_id = $1 ORDER BY c.id DESC LIMIT 50`,
-      [engine.matchId],
+      [engine.matchId, BOT_NAME],
     );
     res.json({ messages: rows.reverse() });
   });
@@ -85,12 +100,14 @@ export function chatRoutes(app: Express, db: Db, signedIn: RequestHandler, engin
       return void res.status(422).json({ error: "That message breaks the chat rules" });
     }
 
-    const { rows } = await db.query(
-      "INSERT INTO chat_messages (match_id, user_id, text) VALUES ($1, $2, $3) RETURNING id, text, created_at AS at",
-      [engine.matchId, req.user!.id, body.data.text],
-    );
-    const message = { id: rows[0].id, name: req.user!.name, text: rows[0].text, at: rows[0].at };
-    engine.publish({ type: "chat", message });
-    res.status(201).json({ message });
+    const user = req.user!;
+    res.status(201).json({ message: await post(engine, user, body.data.text) });
+
+    // The fan's message is already out, so a slow bot never holds up the chat.
+    try {
+      await post(engine, user, await bot(user.name, body.data.text, engine), true);
+    } catch (err: any) {
+      console.error("The bot could not reply:", err.message);
+    }
   });
 }

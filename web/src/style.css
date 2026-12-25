@@ -115,6 +115,7 @@ main { padding-bottom: 3rem; }
 
 .messages { max-height: 24rem; overflow-y: auto; border-block: 1px solid var(--line); padding-block: .5rem; }
 .messages li { padding: .3rem 0; overflow-wrap: anywhere; }
+.messages .bot { padding-left: .75rem; border-left: 3px solid var(--action); }
 .field { display: flex; gap: .5rem; }
 .field button { flex: none; }
 .ideas { display: flex; flex-wrap: wrap; gap: .5rem; }

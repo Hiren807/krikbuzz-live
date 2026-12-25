@@ -193,8 +193,7 @@ export function understand(ai: Ai | null) {
 
 const askBody = z.object({ question: z.string().trim().min(1).max(300) });
 
-export function askRoutes(app: Express, engineFor: EngineFor, ai: Ai | null) {
-  const query = understand(ai);
+export function askRoutes(app: Express, engineFor: EngineFor, query: ReturnType<typeof understand>) {
   const waitFor = rateLimiter(20, 60_000);
 
   app.post("/api/matches/:id/ask", async (req, res) => {

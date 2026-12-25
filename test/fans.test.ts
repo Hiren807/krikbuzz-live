@@ -1,6 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
 import request from "supertest";
-import { beforeEach, expect, test } from "vitest";
+import { beforeEach, expect, test, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { isAbusive, rateLimiter } from "../src/chat.js";
 import { migrate, type Db } from "../src/db.js";
@@ -143,9 +143,29 @@ test("chat is saved, sent live, and limited to 5 messages per 10 seconds", async
   expect(sixth.status).toBe(429);
   expect(Number(sixth.headers["retry-after"])).toBeGreaterThan(0);
   expect((await post("chat", await join("other"), { text: "hello" })).status).toBe(201);
+  await vi.waitFor(() => expect(messages.filter((m) => m.type === "chat")).toHaveLength(12)); // each gets a reply
   const saved = (await request(app).get("/api/matches/demo/chat")).body.messages;
-  expect(saved.map((m: any) => m.text)).toEqual(["shot 1", "shot 2", "shot 3", "shot 4", "shot 5", "hello"]);
-  expect(messages.filter((m) => m.type === "chat")).toHaveLength(6);
+  expect(saved.filter((m: any) => !m.bot).map((m: any) => m.text)).toEqual(["shot 1", "shot 2", "shot 3", "shot 4", "shot 5", "hello"]);
+});
+
+test("the bot answers every chat message, with numbers from the scorecard only", async () => {
+  await bowlThrough(1, 1);
+  const { runs, wickets } = engine.score().innings.at(-1)!;
+  const chat = async () => (await request(app).get("/api/matches/demo/chat")).body.messages;
+  const replyTo = async (text: string) => {
+    const before = (await chat()).length;
+    await post("chat", fan, { text });
+    await vi.waitFor(async () => expect(await chat()).toHaveLength(before + 2));
+    return (await chat()).at(-1);
+  };
+  const fan = await join("Asha");
+  expect(await replyTo("what is the score?")).toMatchObject({ name: "Match Bot", bot: true, text: expect.stringContaining(`@Asha Mumbai Mavericks are ${runs}/${wickets}`) });
+  expect((await replyTo("hello everyone")).text).toContain(`Hello! Mumbai Mavericks are ${runs}/${wickets}`);
+  expect((await replyTo("Delhi will win 500 to 0")).text).toMatch(/^@Asha I can't see the future/);
+  expect((await replyTo("what a shot!")).text).toMatch(/^@Asha Thanks for joining in! .* bowled the last ball/);
+  expect((await replyTo("is it raining there?")).text).toContain("that isn't in it");
+  // It never repeats what the fan wrote, so it cannot be used to spread a made-up number.
+  expect((await chat()).filter((m: any) => m.bot).map((m: any) => m.text).join()).not.toContain("500");
 });
 
 test("the rate limit opens again as old messages leave the window", () => {

@@ -34,6 +34,7 @@ flowchart LR
 | `src/hub.ts` | WebSocket connections, replay and heartbeat |
 | `src/predictions.ts` | Locking, scoring and the leaderboard |
 | `src/chat.ts` | Chat, rate limits and moderation |
+| `src/bot.ts` | Replies to every chat message from the scorecard |
 | `src/commentary.ts` | Writes commentary ahead of time and checks every line |
 | `src/ask.ts` | Turns a question into a topic, then answers from the balls |
 | `src/auth.ts` | Signup, login and roles |
@@ -47,7 +48,7 @@ flowchart LR
 | `matches` | `id` | The demo match is `demo` |
 | `balls` | `(match_id, seq)` | Two balls can never share a `seq` |
 | `predictions` | `(match_id, user_id, loop, innings, over)` | One prediction per fan per over, even if two requests race |
-| `chat_messages` | `id` | Only messages that passed moderation |
+| `chat_messages` | `id` | Only messages that passed moderation. `bot` marks a reply from Match Bot |
 | `commentary` | `(script, position)` | One AI line for each ball of each scripted match |
 
 `loop` counts how many times the demo has restarted. `seq` never resets, so a fan can reconnect across a restart. The score is never stored: it is always worked out from the balls, so the two cannot disagree.
@@ -62,6 +63,7 @@ flowchart LR
 
 **The AI cannot invent a stat.**
 - *Ask the match:* the AI only picks a topic, such as "top scorer". Our code calculates the answer from the stored balls. If the data has no answer, it says so.
+- *Match Bot in chat:* works the same way. The AI only sorts the message, our code writes the reply, and it never repeats what a fan typed.
 - *Commentary:* the AI sees only the bowler, the batter and what happened. Every line is then checked, and rejected if it has a wrong number, another player, a shot, a fielding position or a way of getting out.
 
 **The feed never waits for the AI.** The demo rotates through 20 scripted matches, so commentary is written a match at a time in the background and reused. A plain line is used until the AI line exists. If the AI is down, chat uses the word filter alone and Ask uses keywords.
@@ -83,7 +85,7 @@ These are estimates, not measurements. The largest test so far is 50 fans.
 
 1. **The single process, first.** 100,000 open connections need far more memory than the 512 MB we have. Each ball also means 200,000 sends (a ball and a score to everyone) every 2.5 seconds from one CPU.
 2. **Reconnect storms.** A restart makes everyone reconnect and ask for a replay together. The browser already waits a random extra moment, but that is not enough at this size.
-3. **Chat.** Every message goes to every fan, so traffic grows with fans times messages.
+3. **Chat.** Every message and its bot reply go to every fan, so traffic grows with fans times messages.
 4. **Predictions.** Most fans predict in the few seconds before an over, and they share one queue with the match.
 
 **The fix, in order:**

@@ -4,7 +4,7 @@ export type { Ball };
 export type Score = ReturnType<typeof scorecard> & { nextOver: { loop: number; innings: number; over: number } };
 export interface User { id: number; name: string; role: "fan" | "admin" }
 export interface Session { token: string; user: User }
-export interface ChatMessage { id: number; name: string; text: string; at: string }
+export interface ChatMessage { id: number; name: string; text: string; at: string; bot?: boolean }
 export interface Leader { rank: number; userId: number; name: string; points: number; predictions: number }
 export interface Prediction { loop: number; innings: number; over: number; bucket: string; points: number | null }
 

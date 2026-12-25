@@ -43,13 +43,13 @@ Open http://localhost:3000. While editing the screens, also run `npm run dev:web
 | M2 Live feed and scorecard | Done |
 | M3 Realtime with replay | Done |
 | M4 Predictions and leaderboard | Done |
-| M5 Fan chat with moderation | Done |
+| M5 Fan chat with moderation | Done. Match Bot also replies to every message, using only the scorecard |
 | M6 AI commentary and "Ask the match" | Done |
 | M7 Product quality | Done |
 | G1 Two instances with Redis | Not done. The plan is in ARCHITECTURE.md |
 | G2 AI innings summary | Not done |
 | Bonus: offline scorecard (PWA) | Done |
-| Bonus: voice "Ask the match" | Done. Needs a browser with speech recognition, such as Chrome. If the answer is not read out by itself, press "Hear answer" |
+| Bonus: voice "Ask the match" | Done. Needs a browser with speech recognition, such as Chrome. Spoken questions are answered aloud, and "Hear again" repeats the answer |
 
 ## Tests
 
@@ -69,3 +69,4 @@ The load test connects 50 fans, checks that every fan gets every ball within a s
 | 23 Dec | Claude | AI commentary, "Ask the match", moderation | `check:ai` with my key. It found a timeout on a Hindi question, so the limit went from 6 to 10 seconds |
 | 23 Dec | Claude | Web screens, voice, offline scorecard | Used Predict, Chat and Ask on the live site. Voice failed because my laptop had no working microphone. After fixing that, it answered by voice |
 | 25 Dec | Claude | Stricter commentary check, clearer voice errors, documents | A live line said "driven for four", but the data never says which shot was played. Added a check and a test |
+| 25 Dec | Claude | Chat bot, "Hear answer" and "Hear again" buttons | I tested on my iPhone: the answer was shown but not read out, so I asked for these changes |

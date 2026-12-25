@@ -3,8 +3,9 @@ import { join } from "node:path";
 import express, { type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
 import type { Ai } from "./ai.js";
-import { askRoutes } from "./ask.js";
+import { askRoutes, understand } from "./ask.js";
 import { authRouter, requireAdmin, requireUser } from "./auth.js";
+import { botReply } from "./bot.js";
 import { chatRoutes, rateLimiter } from "./chat.js";
 import type { Db } from "./db.js";
 import { ballsSince, type MatchEngine } from "./engine.js";
@@ -61,8 +62,10 @@ export function createApp(db: Db, secret: string, engines: Map<string, MatchEngi
   });
 
   predictionRoutes(app, db, signedIn, engineFor);
-  chatRoutes(app, db, signedIn, engineFor, ai);
-  askRoutes(app, engineFor, ai);
+  const query = understand(ai); // shared, so chat and Ask remember the same questions
+  chatRoutes(app, db, signedIn, engineFor, ai, async (name, text, engine) =>
+    botReply(name, text, await query(text), engine.currentLoop()));
+  askRoutes(app, engineFor, query);
 
   // Bowls extra balls at once, on top of the automatic ones. The demo admin login is public, so
   // this is limited: nobody can race the match ahead for everyone else.
