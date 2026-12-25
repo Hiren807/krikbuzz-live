@@ -60,6 +60,13 @@ const VOICE_ERRORS: Record<string, string> = {
 };
 const Speech: any = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
 
+const canSpeak = "speechSynthesis" in window;
+
+function say(text: string) {
+  if (speechSynthesis.speaking) speechSynthesis.cancel(); // don't queue behind an older answer
+  speechSynthesis.speak(new SpeechSynthesisUtterance(text));
+}
+
 export function Ask({ onError }: { onError: (e: unknown) => string }) {
   const [question, setQuestion] = useState("");
   const [log, setLog] = useState<{ question: string; answer: string }[]>([]);
@@ -77,7 +84,7 @@ export function Ask({ onError }: { onError: (e: unknown) => string }) {
       const { answer } = await api<{ answer: string }>("/matches/demo/ask", { body: { question: text } });
       setLog((old) => [{ question: text, answer }, ...old].slice(0, 10));
       setQuestion("");
-      if (aloud && "speechSynthesis" in window) speechSynthesis.speak(new SpeechSynthesisUtterance(answer));
+      if (aloud && canSpeak) say(answer);
     } catch (e) {
       setError(onError(e));
     }
@@ -120,7 +127,14 @@ export function Ask({ onError }: { onError: (e: unknown) => string }) {
         {IDEAS.map((idea) => <button key={idea} type="button" className="secondary" disabled={busy} onClick={() => ask(idea)}>{idea}</button>)}
       </div>
       <dl className="answers" aria-live="polite">
-        {log.map((entry, i) => <div key={log.length - i}><dt>{entry.question}</dt><dd>{entry.answer}</dd></div>)}
+        {log.map((entry, i) => (
+          <div key={log.length - i}>
+            <dt>{entry.question}</dt>
+            <dd>{entry.answer}</dd>
+            {/* iPhones may only speak straight after a tap, so the answer can also be played by hand. */}
+            {canSpeak && <dd><button type="button" className="secondary hear" onClick={() => say(entry.answer)}>Hear answer</button></dd>}
+          </div>
+        ))}
       </dl>
       <p className="note">Every number comes from the scorecard, not from the AI.</p>
     </div>

@@ -49,7 +49,7 @@ Open http://localhost:3000. While editing the screens, also run `npm run dev:web
 | G1 Two instances with Redis | Not done. The plan is in ARCHITECTURE.md |
 | G2 AI innings summary | Not done |
 | Bonus: offline scorecard (PWA) | Done |
-| Bonus: voice "Ask the match" | Done. Needs a browser with speech recognition, such as Chrome |
+| Bonus: voice "Ask the match" | Done. Needs a browser with speech recognition, such as Chrome. If the answer is not read out by itself, press "Hear answer" |
 
 ## Tests
 

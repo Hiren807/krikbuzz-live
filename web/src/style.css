@@ -122,6 +122,7 @@ main { padding-bottom: 3rem; }
 .answers > div { padding: .75rem 0; border-bottom: 1px solid var(--line); }
 .answers dt { color: var(--quiet); }
 .answers dd { margin: 0; font-size: 1.15rem; font-weight: 600; }
+.answers .hear { margin-top: .5rem; font-size: 1rem; font-weight: 400; }
 
 dialog { margin: auto; border: 0; border-top: 8px solid var(--board); padding: 1.5rem; width: min(26rem, calc(100vw - 2rem)); color: var(--ink); background: var(--plate); }
 dialog::backdrop { background: rgb(18 60 43 / .7); }
