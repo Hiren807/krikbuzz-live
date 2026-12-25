@@ -77,12 +77,13 @@ export function requireAdmin(req: Request, res: Response, next: NextFunction) {
   next();
 }
 
-export async function seedAdmin(db: Db, adminEmail?: string, adminPassword?: string) {
-  if (!adminEmail || !adminPassword) return;
-  const hash = await bcrypt.hash(password.parse(adminPassword), 10);
+// Creates or updates an account from the server's own settings. This is the only way to become an admin.
+export async function seedUser(db: Db, role: User["role"], name: string, userEmail?: string, userPassword?: string) {
+  if (!userEmail || !userPassword) return;
+  const hash = await bcrypt.hash(password.parse(userPassword), 10);
   await db.query(
-    `INSERT INTO users (email, password_hash, name, role) VALUES ($1, $2, 'Admin', 'admin')
-     ON CONFLICT (email) DO UPDATE SET role = 'admin', password_hash = EXCLUDED.password_hash`,
-    [email.parse(adminEmail), hash],
+    `INSERT INTO users (email, password_hash, name, role) VALUES ($1, $2, $3, $4)
+     ON CONFLICT (email) DO UPDATE SET role = EXCLUDED.role, password_hash = EXCLUDED.password_hash`,
+    [email.parse(userEmail), hash, name, role],
   );
 }

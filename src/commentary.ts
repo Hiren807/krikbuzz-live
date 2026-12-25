@@ -21,6 +21,9 @@ export const plainLine = (d: Delivery) => `${d.bowler} to ${d.batter}: ${describ
 const PLAYERS = TEAMS.flatMap((t) => t.players);
 const WORDS: Record<string, number> = { two: 2, three: 3, four: 4, five: 5, six: 6 };
 
+const SHOTS_AND_PLACES =
+  /\b(driv(e|es|en|ing)|drove|cut(s|ting)?|pull(s|ed|ing)?|hook(s|ed)?|sweeps?|swept|flick(s|ed)?|glanc(e|es|ed)|loft(s|ed)?|punch(es|ed)?|covers?|mid[- ]?(on|off|wicket)|long[- ]?(on|off)|point|square|slips?|gully|fine leg|third man|ropes?|yorker|bouncer|full toss|crowd|stands)\b/;
+
 // The guard against invented facts. A line is thrown away if it names anyone who was not involved,
 // gives a number that is not in the ball, or claims something the data does not say.
 export function isGrounded(line: string, d: Delivery): boolean {
@@ -41,6 +44,8 @@ export function isGrounded(line: string, d: Delivery): boolean {
   if (says(/\b(out|wicket|dismissed|departs|gone)\b/) !== d.wicket) return false;
   // The data never says how a wicket fell, so naming a way would be made up.
   if (says(/\b(caught|catch|lbw|stump(s|ed)?|run out|clean bowled|edged?)\b/)) return false;
+  // Nor does it say which shot was played, where the ball went, or what kind of ball it was.
+  if (says(SHOTS_AND_PLACES)) return false;
   if (says(/\bwide\b/) !== (d.extraType === "wide")) return false;
   if (says(/\bno[- ]ball\b/) !== (d.extraType === "noball")) return false;
   if (says(/\bbyes?\b/) !== (d.extraType === "bye" || d.extraType === "legbye")) return false;
@@ -110,7 +115,7 @@ export class Commentator {
       const text = line.trim();
       if (!positions.includes(ball) || !this.keep(script, ball, text)) continue;
       await this.db.query(
-        "INSERT INTO commentary (script, position, line) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING", [script, ball, text],
+        "INSERT INTO commentary (script, position, line) VALUES ($1, $2, $3) ON CONFLICT (script, position) DO UPDATE SET line = EXCLUDED.line", [script, ball, text],
       );
     }
   }

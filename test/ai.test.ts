@@ -26,6 +26,8 @@ test("commentary that invents anything is rejected", () => {
   expect(isGrounded("Rane moves to 48 with that four!", four)).toBe(false);
   expect(isGrounded("Shetty applauds as Rane hits four!", four)).toBe(false);
   expect(isGrounded("Gulati strikes, Rane is out!", four)).toBe(false);
+  expect(isGrounded("Rane drives Gulati for four!", four)).toBe(false); // the shot is not in the data
+  expect(isGrounded("Four through the covers for Rane!", four)).toBe(false);
   const wicket = { ...base, wicket: true };
   expect(isGrounded("Gulati strikes, Rane is out!", wicket)).toBe(true);
   expect(isGrounded("Rane is out, caught at slip!", wicket)).toBe(false);
@@ -63,6 +65,13 @@ test("AI lines are stored, survive a restart, and bad ones are asked for again",
   expect(first.missing(0)).toEqual([0]);
   await first.write(ai, 0);
   expect(asked).toEqual([scripts[0].length, 1]);
+
+  // A stored line that a stricter check now rejects is replaced for good.
+  await db.query("UPDATE commentary SET line = 'Driven through the covers!' WHERE position = 5");
+  const stricter = new Commentator(db);
+  await stricter.load();
+  expect(stricter.missing(0)).toEqual([5]);
+  await stricter.write(ai, 0);
 
   const restarted = new Commentator(db);
   await restarted.load();

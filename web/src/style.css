@@ -105,6 +105,7 @@ main { padding-bottom: 3rem; }
 .buckets button { font: 700 1.35rem/1.1 var(--numbers); min-height: 4rem; padding-inline: .25rem; background: #fff; color: var(--ink); border-color: var(--action); }
 .buckets button[aria-pressed="true"] { background: var(--action); color: #fff; opacity: 1; }
 .feedback { min-height: 1.5em; }
+.talk .feedback:empty { min-height: 0; }
 .feedback.error { color: var(--leather); font-weight: 600; margin-top: .25rem; }
 .leaders li, .mine li { display: flex; gap: .75rem; padding: .5rem .25rem; border-bottom: 1px solid var(--line); }
 .leaders .who { flex: 1; min-width: 0; overflow-wrap: anywhere; }

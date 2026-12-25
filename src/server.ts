@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { gemini } from "./ai.js";
 import { createApp } from "./app.js";
-import { seedAdmin } from "./auth.js";
+import { seedUser } from "./auth.js";
 import { Commentator } from "./commentary.js";
 import { connect, migrate } from "./db.js";
 import { MatchEngine } from "./engine.js";
@@ -17,7 +17,10 @@ if (!secret || secret.length < 32) throw new Error("Set JWT_SECRET to at least 3
 
 const db = await connect(process.env.DATABASE_URL);
 await migrate(db);
-await seedAdmin(db, process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
+await seedUser(db, "admin", "Admin", process.env.ADMIN_EMAIL, process.env.ADMIN_PASSWORD);
+// Shared logins for judges, listed in the README. They exist only where DEMO_PASSWORD is set.
+await seedUser(db, "fan", "Demo Fan", "fan@example.com", process.env.DEMO_PASSWORD);
+await seedUser(db, "admin", "Demo Admin", "admin@example.com", process.env.DEMO_PASSWORD);
 
 const key = process.env.GEMINI_API_KEY?.trim();
 const ai = key ? gemini(key, process.env.GEMINI_MODEL || undefined) : null;

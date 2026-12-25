@@ -2,7 +2,7 @@ import { PGlite } from "@electric-sql/pglite";
 import request from "supertest";
 import { beforeAll, expect, test } from "vitest";
 import { createApp } from "../src/app.js";
-import { seedAdmin } from "../src/auth.js";
+import { seedUser } from "../src/auth.js";
 import { migrate, type Db } from "../src/db.js";
 import { Commentator } from "../src/commentary.js";
 import { MatchEngine } from "../src/engine.js";
@@ -17,7 +17,7 @@ beforeAll(async () => {
   db = new PGlite() as unknown as Db;
   await migrate(db);
   await migrate(db); // must be safe on every restart
-  await seedAdmin(db, "admin@example.com", "adminpass123");
+  await seedUser(db, "admin", "Admin", "admin@example.com", "adminpass123");
   app = createApp(db, "test-secret-that-is-at-least-32-chars", new Map([["demo", new MatchEngine(db, "demo", new Commentator(db))]]));
 });
 
@@ -59,6 +59,15 @@ test("simulate: 401 without login, 403 for a fan, allowed for admin until demote
   expect((await simulate(a.body.token)).status).toBe(200);
   await db.query("UPDATE users SET role = 'fan' WHERE email = 'admin@example.com'");
   expect((await simulate(a.body.token)).status).toBe(403);
+});
+
+test("simulate is limited to 5 times a minute, and rejects silly amounts", async () => {
+  await seedUser(db, "admin", "Judge", "judge@example.com", "judgepass123");
+  const { body } = await request(app).post("/api/auth/login").send({ email: "judge@example.com", password: "judgepass123" });
+  expect((await simulate(body.token).send({ balls: 31 })).status).toBe(400);
+  expect((await simulate(body.token).send({ balls: 2 })).body.balls).toHaveLength(2);
+  for (let i = 0; i < 4; i++) expect((await simulate(body.token)).status).toBe(200);
+  expect((await simulate(body.token)).status).toBe(429);
 });
 
 test("the demo match exists", async () => {

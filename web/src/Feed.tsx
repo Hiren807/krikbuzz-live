@@ -25,7 +25,7 @@ export function Feed({ balls }: { balls: Ball[] }) {
           </section>
         );
       })}
-      <p className="note">Commentary is written by AI from the ball data.</p>
+      {balls.some((b) => b.byAi) && <p className="note">Commentary is written by AI from the ball data.</p>}
     </>
   );
 }

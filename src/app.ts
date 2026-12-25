@@ -5,7 +5,7 @@ import { z } from "zod";
 import type { Ai } from "./ai.js";
 import { askRoutes } from "./ask.js";
 import { authRouter, requireAdmin, requireUser } from "./auth.js";
-import { chatRoutes } from "./chat.js";
+import { chatRoutes, rateLimiter } from "./chat.js";
 import type { Db } from "./db.js";
 import { ballsSince, type MatchEngine } from "./engine.js";
 import { predictionRoutes } from "./predictions.js";
@@ -64,12 +64,19 @@ export function createApp(db: Db, secret: string, engines: Map<string, MatchEngi
   chatRoutes(app, db, signedIn, engineFor, ai);
   askRoutes(app, engineFor, ai);
 
-  // Bowls extra balls at once, on top of the automatic ones.
+  // Bowls extra balls at once, on top of the automatic ones. The demo admin login is public, so
+  // this is limited: nobody can race the match ahead for everyone else.
+  const simulateWait = rateLimiter(5, 60_000);
   app.post("/api/matches/:id/simulate", signedIn, requireAdmin, async (req, res) => {
     const engine = engineFor(req, res);
     if (!engine) return;
     const body = simulateBody.safeParse(req.body ?? {});
     if (!body.success) return void res.status(400).json({ error: "balls must be between 1 and 30" });
+    const wait = simulateWait(req.user!.id);
+    if (wait > 0) {
+      res.set("Retry-After", String(Math.ceil(wait / 1000)));
+      return void res.status(429).json({ error: "You can do this 5 times a minute" });
+    }
     const before = engine.lastSeq;
     for (let i = 0; i < body.data.balls; i++) await engine.step();
     res.json({ balls: engine.since(before) });

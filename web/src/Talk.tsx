@@ -51,6 +51,13 @@ export function Chat({ messages, session, onLogin, onError }: ChatProps) {
 }
 
 const IDEAS = ["Who is the top scorer?", "What is the target?", "Who has the most wickets?", "What happened in over 2?"];
+const VOICE_ERRORS: Record<string, string> = {
+  "no-speech": "I didn't hear anything. Check your microphone is on, then press Speak and talk straight away.",
+  "audio-capture": "No microphone found. Connect one or type your question.",
+  "not-allowed": "Allow the microphone in your browser to ask by voice.",
+  "service-not-allowed": "This browser doesn't allow voice questions. Type your question instead.",
+  network: "The browser's voice service can't be reached. Type your question instead.",
+};
 const Speech: any = (window as any).SpeechRecognition ?? (window as any).webkitSpeechRecognition;
 
 export function Ask({ onError }: { onError: (e: unknown) => string }) {
@@ -89,7 +96,7 @@ export function Ask({ onError }: { onError: (e: unknown) => string }) {
     };
     r.onerror = (e: any) => {
       if (e.error === "aborted") return;
-      setError(e.error === "not-allowed" ? "Allow the microphone in your browser to ask by voice." : "I didn't catch that. Try again or type your question.");
+      setError(VOICE_ERRORS[e.error] ?? "Voice isn't working in this browser. Type your question instead.");
     };
     r.onend = () => setListening(false);
     setError("");
@@ -106,6 +113,7 @@ export function Ask({ onError }: { onError: (e: unknown) => string }) {
           <button type="submit" disabled={busy}>{busy ? "Checking" : "Ask"}</button>
           {Speech && <button type="button" className="secondary" aria-pressed={listening} onClick={listen}>{listening ? "Stop" : "Speak"}</button>}
         </div>
+        <p className="feedback" role="status">{listening && "Listening. Ask your question now."}</p>
         <p className="feedback error" role="alert">{error}</p>
       </form>
       <div className="ideas">
