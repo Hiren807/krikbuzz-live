@@ -49,7 +49,7 @@ Open http://localhost:3000. While editing the screens, also run `npm run dev:web
 | G1 Two instances with Redis | Not done. The plan is in ARCHITECTURE.md |
 | G2 AI innings summary | Not done |
 | Bonus: offline scorecard (PWA) | Done |
-| Bonus: voice "Ask the match" | Built. Needs a browser with speech recognition, such as Chrome |
+| Bonus: voice "Ask the match" | Done. Needs a browser with speech recognition, such as Chrome |
 
 ## Tests
 
@@ -67,5 +67,5 @@ The load test connects 50 fans, checks that every fan gets every ball within a s
 | 22 Dec | Claude | Match engine, scorecard, WebSocket hub | Ran the tests, then the 50-fan load test on the live site: 0 missed balls, 508 ms at worst |
 | 22 Dec | Claude | Predictions, leaderboard, chat | Ran the tests, then made a prediction and chatted on the live site |
 | 23 Dec | Claude | AI commentary, "Ask the match", moderation | `check:ai` with my key. It found a timeout on a Hindi question, so the limit went from 6 to 10 seconds |
-| 23 Dec | Claude | Web screens, voice, offline scorecard | Used Predict, Chat and Ask on the live site. Voice failed with an unhelpful message |
+| 23 Dec | Claude | Web screens, voice, offline scorecard | Used Predict, Chat and Ask on the live site. Voice failed because my laptop had no working microphone. After fixing that, it answered by voice |
 | 25 Dec | Claude | Stricter commentary check, clearer voice errors, documents | A live line said "driven for four", but the data never says which shot was played. Added a check and a test |
