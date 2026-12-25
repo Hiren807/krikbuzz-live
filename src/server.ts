@@ -33,7 +33,7 @@ await demo.load();
 const engines = new Map([[demo.matchId, demo]]);
 
 const port = Number(process.env.PORT) || 3000;
-const server = createApp(db, secret, engines, ai).listen(port, () => console.log(`Krikbuzz Live API on port ${port}`));
+const server = createApp(db, secret, engines, ai).listen(port, "0.0.0.0", () => console.log(`Krikbuzz Live API on port ${port}`));
 const hub = attachHub(server, engines);
 demo.start(BALL_EVERY_MS);
 if (ai) void commentator.writeAll(ai, scriptIndex(demo.score().loop)); // in the background, never awaited
